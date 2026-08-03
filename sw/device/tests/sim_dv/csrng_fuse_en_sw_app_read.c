@@ -86,7 +86,7 @@ bool test_main(void) {
   CHECK_DIF_OK(dif_csrng_init_from_dt(kDtCsrng, &csrng));
   CHECK_DIF_OK(dif_csrng_configure(&csrng));
 
-#if defined(OPENTITAN_IS_EGRET)
+  // #if defined(OPENTITAN_IS_EGRET)
   dif_rstmgr_t rstmgr;
   dif_rstmgr_reset_info_bitfield_t info;
   CHECK_DIF_OK(dif_rstmgr_init_from_dt(kDtRstmgrAon, &rstmgr));
@@ -114,17 +114,19 @@ bool test_main(void) {
   }
   return false;
 
-#elif defined(OPENTITAN_IS_DRAGONFLY)
-  /* Note that this test has been simplified to just test the test_fuse_enable
-   * path, since the HW has been updated to always hardwire the
-   * EN_CSRNG_SW_APP_READ chicken switch to True. The chicken switch itself has
-   * been removed from OTP.
-   */
+  // #elif defined(OPENTITAN_IS_DRAGONFLY)
+  //   /* Note that this test has been simplified to just test the
+  //   test_fuse_enable
+  //    * path, since the HW has been updated to always hardwire the
+  //    * EN_CSRNG_SW_APP_READ chicken switch to True. The chicken switch itself
+  //    has
+  //    * been removed from OTP.
+  //    */
 
-  test_fuse_enable(&csrng);
-  return true;
+  //   test_fuse_enable(&csrng);
+  //   return true;
 
-#else
-#error "Unrecognized Top Configuration"
-#endif
+  // #else
+  // #error "Unrecognized Top Configuration"
+  // #endif
 }

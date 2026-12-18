@@ -10,6 +10,7 @@
 #include "hw/top/dt/entropy_src.h"
 #include "sw/device/lib/base/abs_mmio.h"
 #include "sw/device/lib/base/bitfield.h"
+#include "sw/device/lib/base/hardened_memory.h"
 #include "sw/device/lib/base/math.h"
 #include "sw/device/lib/base/memory.h"
 #include "sw/device/lib/base/multibits.h"
@@ -471,7 +472,7 @@ static status_t csrng_send_app_cmd(uint32_t base_address,
     default:
       return OTCRYPTO_BAD_ARGS;
   }
-  HARDENED_CHECK_NE(cmd_reg, 0);
+  HARDENED_CHECK_NE(launder32(cmd_reg), 0);
   cmd_reg =
       bitfield_field32_write(cmd_reg, kAppCmdFieldCmdLen, (uint32_t)cmd_len);
   cmd_reg = bitfield_field32_write(cmd_reg, kAppCmdFieldGlen, cmd.generate_len);
@@ -759,11 +760,11 @@ static void entropy_complex_stop_all(void) {
  */
 OT_WARN_UNUSED_RESULT
 static status_t entropy_src_configure(const entropy_src_config_t *config) {
-  if (config->bypass_conditioner != kMultiBitBool4False) {
+  if (launder32(config->bypass_conditioner) != kMultiBitBool4False) {
     // Bypassing the conditioner is not supported.
     return OTCRYPTO_BAD_ARGS;
   }
-  HARDENED_CHECK_EQ(config->bypass_conditioner, kMultiBitBool4False);
+  HARDENED_CHECK_EQ(launder32(config->bypass_conditioner), kMultiBitBool4False);
 
   // Control register configuration.
   uint32_t reg = bitfield_field32_write(
@@ -1104,7 +1105,7 @@ status_t entropy_csrng_generate_data_get(uint32_t *buf, size_t len,
   size_t nblocks = ceil_div(len, 4);
   size_t block_idx = 0;
   hardened_bool_t fail = kHardenedBoolFalse;
-  for (; block_idx < nblocks; ++block_idx) {
+  for (; launderw(block_idx) < nblocks; ++block_idx) {
     // Block until there is more data available in the genbits buffer. CSRNG
     // generates data in 128bit chunks (i.e. 4 words).
     uint32_t reg;
@@ -1138,7 +1139,7 @@ status_t entropy_csrng_generate_data_get(uint32_t *buf, size_t len,
   }
   HARDENED_CHECK_EQ(block_idx, nblocks);
 
-  if (fail == kHardenedBoolFalse) {
+  if (launder32(fail) == kHardenedBoolFalse) {
     HARDENED_CHECK_EQ(fail, kHardenedBoolFalse);
     csrng_verify();
     return (status_t){.value = (int32_t)(~res)};
@@ -1162,4 +1163,20 @@ status_t entropy_csrng_uninstantiate(void) {
                                 .generate_len = 0,
                             },
                             kEntropyCsrngSendAppCmdTypeCsrng);
+}
+
+status_t entropy_csrng_oneshot(uint32_t *buf, size_t len,
+                               hardened_bool_t fips_check) {
+  HARDENED_TRY(entropy_csrng_instantiate(
+      /*disable_trng_input=*/kHardenedBoolFalse, &kEntropyEmptySeed));
+  status_t status =
+      entropy_csrng_generate(&kEntropyEmptySeed, buf, len, fips_check);
+  status_t uninstantiate_status = entropy_csrng_uninstantiate();
+  if (launder32(OT_UNSIGNED(status.value)) == kHardenedBoolTrue) {
+    status = uninstantiate_status;
+  }
+  if (launder32(OT_UNSIGNED(status.value)) != kHardenedBoolTrue) {
+    hardened_memshred(buf, len);
+  }
+  return status;
 }

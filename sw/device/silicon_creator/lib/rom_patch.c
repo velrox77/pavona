@@ -71,31 +71,31 @@ static inline size_t rom_patch_code_size_words(uint32_t patch_header) {
 
 static inline size_t rom_patch_region_enabled(
     const rom_patch_match_regs_t *match) {
-  HARDENED_CHECK_NE(match, NULL);
+  HARDENED_CHECK_NE(launderw((uintptr_t)match), 0);
   return match->m_base != 0 && match->r_base != 0;
 }
 
 static inline bool rom_patch_region_locked(
     const rom_patch_match_regs_t *match) {
-  HARDENED_CHECK_NE(match, NULL);
+  HARDENED_CHECK_NE(launderw((uintptr_t)match), 0);
   return bitfield_field32_read(match->m_base, kRomPatchMatchLocked) == 1;
 }
 
 static inline size_t rom_patch_region_size_bytes(
     const rom_patch_match_regs_t *match) {
-  HARDENED_CHECK_NE(match, NULL);
+  HARDENED_CHECK_NE(launderw((uintptr_t)match), 0);
   return bitfield_field32_read(match->m_base, kRomPatchMatchPSize) << 2;
 }
 
 static inline uint32_t rom_patch_region_r_base(
     const rom_patch_match_regs_t *match) {
-  HARDENED_CHECK_NE(match, NULL);
+  HARDENED_CHECK_NE(launderw((uintptr_t)match), 0);
   return match->r_base;
 }
 
 static inline uint32_t rom_patch_region_m_base(
     const rom_patch_match_regs_t *match) {
-  HARDENED_CHECK_NE(match, NULL);
+  HARDENED_CHECK_NE(launderw((uintptr_t)match), 0);
   return bitfield_field32_read(match->m_base, kRomPatchMatchMBase);
 }
 
@@ -127,8 +127,8 @@ bool rom_patch_valid(const rom_patch_info_t *patch) {
 
 static inline bool rom_patch_eq(const rom_patch_info_t *a,
                                 const rom_patch_info_t *b) {
-  HARDENED_CHECK_NE(a, NULL);
-  HARDENED_CHECK_NE(b, NULL);
+  HARDENED_CHECK_NE(launderw((uintptr_t)a), 0);
+  HARDENED_CHECK_NE(launderw((uintptr_t)b), 0);
 
   return ((a->addr == b->addr) && (a->header == b->header));
 }
@@ -136,8 +136,8 @@ static inline bool rom_patch_eq(const rom_patch_info_t *a,
 static inline bool rom_patch_gt(const rom_patch_info_t *new,
                                 const rom_patch_info_t *current,
                                 const rom_patch_info_t *max) {
-  HARDENED_CHECK_NE(current, NULL);
-  HARDENED_CHECK_NE(new, NULL);
+  HARDENED_CHECK_NE(launderw((uintptr_t)current), 0);
+  HARDENED_CHECK_NE(launderw((uintptr_t)new), 0);
 
   uint8_t current_revision = rom_patch_revision(current->header);
   uint8_t new_revision = rom_patch_revision(new->header);
@@ -280,20 +280,20 @@ OT_WARN_UNUSED_RESULT rom_error_t rom_patch_apply(
   for (uint32_t i = 0; i < RV_CORE_IBEX_PARAM_NUM_REGIONS; i++) {
     rom_patch_match_regs_t *match = &patch->table[i];
     size_t enabled = rom_patch_region_enabled(match);
-    if (!enabled) {
+    if (launderw(enabled) == launderw(0)) {
       HARDENED_CHECK_EQ(enabled, 0);
       continue;
     }
     HARDENED_CHECK_NE(enabled, 0);
     uint32_t r_base = rom_patch_region_r_base(match);
     uint32_t r_end = r_base + rom_patch_region_size_bytes(match);
-    if (r_base < min_remap_addr) {
+    if (launder32(r_base) < min_remap_addr) {
       HARDENED_CHECK_LT(r_base, min_remap_addr);
       min_remap_addr = r_base;
     } else {
       HARDENED_CHECK_GE(r_base, min_remap_addr);
     }
-    if (r_end > max_remap_addr) {
+    if (launder32(r_end) > max_remap_addr) {
       HARDENED_CHECK_GT(r_end, max_remap_addr);
       max_remap_addr = r_end;
     } else {

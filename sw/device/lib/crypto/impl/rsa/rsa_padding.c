@@ -259,7 +259,7 @@ static status_t digest_wordlen_get(otcrypto_hash_mode_t hash_mode,
     default:
       return OTCRYPTO_BAD_ARGS;
   }
-  HARDENED_CHECK_GT(num_words, 0);
+  HARDENED_CHECK_GT(launderw(*num_words), 0);
 
   return OTCRYPTO_OK;
 }
@@ -340,7 +340,7 @@ static status_t mgf1(otcrypto_hash_mode_t hash_mode, const uint8_t *seed,
   uint8_t hash_input[kRsa4096NumBytes + sizeof(uint32_t)];
   memcpy(hash_input, seed, seed_len);
   uint32_t i = 0;
-  while (0 < mask_len) {
+  while (launderw(0) < launderw(mask_len)) {
     uint32_t ctr = __builtin_bswap32(i);
     memcpy(hash_input + seed_len, &ctr, sizeof(uint32_t));
     if (mask_len < digest_bytelen) {
@@ -615,11 +615,8 @@ status_t rsa_padding_oaep_encode(const otcrypto_hash_mode_t hash_mode,
   // Generate a random string the same length as a hash digest (step 2d).
   uint32_t seed[kHmacMaxDigestWords];
   HARDENED_TRY(entropy_complex_check());
-  HARDENED_TRY(entropy_csrng_instantiate(
-      /*disable_trng_input=*/kHardenedBoolFalse, &kEntropyEmptySeed));
-  HARDENED_TRY(entropy_csrng_generate(&kEntropyEmptySeed, seed, digest_wordlen,
-                                      /*fips_check=*/kHardenedBoolTrue));
-  HARDENED_TRY(entropy_csrng_uninstantiate());
+  HARDENED_TRY(entropy_csrng_oneshot(seed, digest_wordlen,
+                                     /*fips_check=*/kHardenedBoolTrue));
 
   // Generate dbMask = MGF(seed, k - hLen - 1) (step 2e).
   size_t digest_bytelen = digest_wordlen * sizeof(uint32_t);

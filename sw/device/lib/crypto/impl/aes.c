@@ -192,7 +192,7 @@ static status_t aes_padding_apply(otcrypto_aes_padding_t padding_mode,
       // Unrecognized padding mode.
       return OTCRYPTO_BAD_ARGS;
   }
-  HARDENED_CHECK_EQ(padding_written, kHardenedBoolTrue);
+  HARDENED_CHECK_EQ(launder32(padding_written), kHardenedBoolTrue);
 
   return OTCRYPTO_OK;
 }
@@ -211,7 +211,7 @@ static status_t num_padded_blocks_get(size_t plaintext_len,
                                       size_t *num_blocks) {
   size_t num_full_blocks = plaintext_len / kAesBlockNumBytes;
 
-  if (padding == kOtcryptoAesPaddingNull) {
+  if (launder32(padding) == kOtcryptoAesPaddingNull) {
     // If no padding mode is given, the last block must be full.
     if (num_full_blocks * kAesBlockNumBytes != plaintext_len) {
       return OTCRYPTO_BAD_ARGS;
